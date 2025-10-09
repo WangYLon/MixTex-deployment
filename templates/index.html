@@ -1,0 +1,203 @@
+<!-- 
+    Project: LaTeX OCR Web Tool
+    Author: 王艺龙
+    License: AGPL-3.0
+    GitHub: https://github.com/你的用户名/项目名
+    Description: 一个基于网页的 LaTeX 公式识别工具,支持上传,粘贴,拖拽图片.
+-->
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MixTex公式识别</title>
+    <link rel="stylesheet" href="static/css/style.css" />
+    <link rel="icon" href="static/img/favicon.ico">
+    <!--配置MathJax的字体路径-->
+    <script>
+    window.MathJax = {
+        loder :{
+            paths: {mathjax: '/static/mathjax'}
+        },
+        // 指定字体文件的 URL
+        tex: {
+            inlineMath: [['$', '$']],
+            displayMath: [['$$', '$$']],
+            processEnvironments: false,  // 禁止解析latex环境,必须单$或者双$包裹才渲染
+        },
+        chtml: {
+            fontURL: '/static/fonts'
+        },
+        options : {
+            enableMenu: false,
+        },
+        // 可选:关闭字体加载警告(避免控制台报错)
+        startup: {
+            ready: () => {
+                console.log("MathJax已配置,使用本地字体");
+                MathJax.startup.defaultReady();
+            }
+        },
+    };
+    </script>
+    <!-- 加载 MathJax 渲染 LaTeX -->
+    <script id="MathJax-script" async src="static/mathjax/tex-mml-chtml.js"> </script>
+</head>
+<body>
+    <!--app主体-->
+    <div class="appContainer">
+        <!-- 左侧:预览区(上传 or 粘贴图片预览 & latex渲染预览) -->
+        <main class="previewPanel">
+
+            <header class="areaHeader">
+                <h2><img src="/static/img/ocr.svg" class="header-icon">识别图片</h2>
+                <p>上传或粘贴截图,自动识别为 LaTeX 公式</p>
+                </header>
+            <!--上传/粘贴图片 及图片预览区-->
+            <section class="uploadArea">
+                
+                <input type="file" id="imageUpload" accept="image/*" hidden />
+                <button class="btnUpload" onclick="document.getElementById('imageUpload').click()">
+                    <img src="/static/img/select.svg" class="header-icon">
+                </button>
+                <p class="uploadPrompt">点击上传或拖拽图片</p>
+                <p><small>支持 Ctrl+V 粘贴剪贴板图片</small></p>
+
+                <div id="imagePreview">
+                    <img id="previewImage" alt="预览">
+                    <button class="btnRemove" onclick="clearPreview()" title="删除图片">
+                        ✕
+                    </button>
+                </div>
+            </section><!--上传/粘贴图片 及图片预览 Done-->
+            <!--预览区:图片预览与latex预览的分割线,可拖动改变大小-->
+            <div class="resizer" id="horizontalResizer"></div>
+
+            <!-- 公式预览区 -->
+            <header class="areaHeader">
+            <h2><img src="/static/img/preview.svg" class="header-icon">公式预览</h2>
+            
+            <p>需被\$...\$或者\$\$...\$\$包裹</p>
+            </header>
+            <section class="latexPreviewArea">
+            
+                <div id="latexPreview">$$ \LaTeX \text{预览区} $$</div>
+                
+            </section><!-- 公式预览区 Done-->
+        </main> <!-- 左侧:预览区(上传 or 粘贴图片预览 & latex渲染预览) Done-->
+        <!--预览区与编辑区之间的分割线,可拖动改变大小-->
+        <div class="resizer" id="verticalResizer"></div>
+        <!-- 右侧:编辑区 -->
+        <aside class="editPanel">
+            <header class="areaHeader">
+                <h2><img src="/static/img/edit.svg" class="header-icon">编辑结果</h2>
+                <p>可直接修改 LaTeX 代码</p>
+            </header>
+
+            <textarea 
+                id="latexText" 
+                placeholder="识别出的 LaTeX 代码将显示在这里"
+                oninput="debouncedUpdatePreview()"
+            ></textarea>
+
+            <div class="toolbar">
+                <fieldset class='group-box symbols'>
+                    <legend>常用符号</legend>
+                    <div class="capsules">
+                        <button class="cap frac" title="\frac"  onclick="wrapSelection('\\frac{}{', '}')">分数 <span>$\frac{x}{y}$</span></button>
+                        <button class="cap sqrt" title="\sqrt"  onclick="wrapSelection('\\sqrt{', '}')">根号 <span>$\sqrt{}$</span></button>
+                        <button class="cap sum"  title="\sum"  onclick="wrapSelection('\\sum_{}^{', '}')">累加 <span>$\sum$</span></button>
+                        <button class="cap prod" title="\prod"  onclick="wrapSelection('\\prod_{}^{', '}')">累乘 <span>$\prod$</span></button>
+                        <button class="cap int"  title="\int"  onclick="wrapSelection('\\int_{}^{', '}')">积分 <span>$\int$</span></button>
+                        <button class="cap lim"  title="\lim"  onclick="wrapSelection('\\lim_{ \\to ', '}')">极限 <span>$\lim{ \to }$</span></button>
+                        <button class="cap sup"  title="^"  onclick="wrapSelection('^{', '}')" >上标 <span>$x^{y}$</span></button>
+                        <button class="cap sub"  title="_"  onclick="wrapSelection('_{', '}')" >下标 <span>$x_{y}$</span></button>
+                        <button class="cap text" title="\text"  onclick="wrapSelection('\\text{','}')" > 文本 </button>
+                        <button class="cap mathrm" title="\mathrm" onclick="wrapSelection('\\mathrm{','}')" > mathrm </button>
+                    </div>
+                </fieldset>
+
+                <!-- 合并行:环境 + 定界 -->
+                <fieldset class="group-box merge-env-delim">
+                    <legend>环境 & 定界</legend>
+                    <div class="merge-inner">
+                        <!-- 环境子组 -->
+                        <div class="group-tile env">
+                            <span class="sub-tag">环境</span>
+                            <div class="capsules">
+                                <button class="cap align"    onclick="applyWrap('align')">align*</button>
+                                <button class="cap equation" onclick="applyWrap('equation')">equation</button>
+                            </div>
+                        </div><!-- 环境子组 Done-->
+
+                        <!-- 定界子组 -->
+                        <div class="group-tile delim">
+                            <span class="sub-tag">定界</span>
+                            <div class="capsules">
+                                <button class="cap inline" title="行内" onclick="applyWrap('inline')">\$…\$</button>
+                                <button class="cap double" title="块级" onclick="applyWrap('double')">\$\$…\$\$</button>
+                            </div>
+                        </div><!-- 定界子组 Done-->
+                    </div>
+                </fieldset><!-- 合并行:环境 + 定界 Done-->
+
+                <!--合并行:操作 & 字号-->
+                <fieldset class='group-box merge-action-fontsize'>
+                    <legend>操作 & 字号</legend>
+                    <div class='merge-inner'>
+                        <!--操作子组-->
+                        <div class="group-tile action">
+                            <span class="sub-tag">操作</span>
+                            <div class="capsules">
+                                <button class="cap re-recognize" id="btnReRecognize">重新识别</button>
+                                <button class="cap clear" onclick="clearPreview()">清空</button>
+                                <button class="cap copy" onclick="copyToClipboard()">复制</button> 
+                                <button class="cap reload_model" onclick="reloadModel()">重新加载模型</button>
+                            </div>
+                        </div><!--操作子组 Done-->
+                        <!--字号子组-->
+                        <div class="group-tile font-ctrl">
+                            <span class="sub-tag">字号</span>
+                            <div class="fontCtrl">
+                                <button type="button" class="cap" onclick="stepFontSize(-2)">-</button>
+                                <input type="number" id="fzInput" value="18" min="2" max="50"
+                                    onblur="syncFontSize()" onkeypress="if(event.key==='Enter') syncFontSize()">
+                                <button type="button" class="cap" onclick="stepFontSize(+2)">+</button>
+                            </div>
+                        </div><!--字号子组 Done-->
+                    </div>
+
+                </fieldset><!--合并行:操作 & 字号Done-->
+                
+            </div> <!--toolbar结束-->
+
+        </aside><!-- 右侧:编辑区 Done-->
+    </div> <!--app主体 Done-->
+
+    <!-- 脚本加载(推荐放在 body 底部) -->
+    <script src="/static/js/upload_or_paste.js"></script>
+    <script src="/static/js/auto-completion-pair.js"></script>
+    <script src="/static/js/wrapper.js"></script>
+    <script src="/static/js/preview.js"></script>
+    <script src="/static/js/copy.js"></script>
+    <div id="toast" class="toast">...</div>
+    <footer class="footer">
+        <p>
+            MixTex 网页版 |
+            <a href="https://gitee.com/ylonwang/mix-tex-deployment" target="_blank">开源代码 (AGPL-3.0)</a> |
+            <a href="/static/LICENSE.html">许可证</a>
+        </p>
+        <p style="font-size:0.8em;color:#666;">
+            本项目基于 AGPL-3.0 许可证开源,您有权获取完整源码.
+        </p>
+
+        <div id="stats">加载中...</div>
+        <script src="/static/js/track_stats.js"> </script>
+
+    </footer>
+    <script src="/static/js/reload_model.js"></script>
+
+</body>
+
+</html>
+

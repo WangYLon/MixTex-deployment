@@ -1,0 +1,370 @@
+/* 1. 重置 & 设计令牌 */
+/* 字体 */
+@font-face {
+    font-family: 'MapleMono';
+    src: url('../fonts/MapleMono-NF-CN-Regular.ttf') format('truetype');
+    font-display: swap;
+}
+:root {
+    --font-mono: "MapleMono", "SF Mono", Monaco, "Cascadia Code", "Roboto Mono", Consolas, "Courier New", monospace;
+    --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+
+    --gray-50: #f9fafb;
+    --gray-100: #f3f4f6;
+    --gray-200: #e5e7eb;
+    --gray-300: #d1d5db;
+    --gray-400: #9ca3af;
+    --gray-500: #6b7280;
+    --gray-600: #4b5563;
+    --gray-700: #374151;
+    --gray-800: #1f2937;
+    --gray-900: #111827;
+
+    --primary: #17aeff;
+    --primary-light: #6aabce;
+    --success: #10b981;
+    --warning: #f59e0b;
+    --danger: #ef4444;
+
+    --radius: 12px;
+    --radius-s: 8px;
+    --radius-xs: 6px;
+    --shadow: 0 4px 12px rgba(0, 0, 0, .06);
+    --shadow-lg: 0 8px 24px rgba(0, 0, 0, .08);
+}
+
+*,
+*::before,
+*::after { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    font-family: var(--font-mono);
+    background: linear-gradient(135deg, #f5f7fa 0%, #e4edf5 100%);
+    color: var(--gray-800);
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+}
+
+/* 2. 主布局 */
+.appContainer {
+    display: flex;
+    gap: 4px;
+    max-width: 85vw;
+    min-width: 40vw;
+    height: 100vh;
+    margin: 0 auto;
+    padding: 12px;
+}
+@media (max-width: 768px) {
+    .appContainer { flex-direction: column; }
+    #horizontalResizer,
+    #verticalResizer { display: none; }
+}
+
+/* 3. 面板骨架 */
+.previewPanel,
+.editPanel {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    background: #fff;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+}
+
+/* 4. 头部 */
+.areaHeader {
+    /* padding: 10px; */
+    text-align: center;
+    background: linear-gradient(135deg, #ecb17e8c 0%, #fee0668a 100%);
+    color: #fff;
+    border-bottom: 3px solid var(--gray-200);
+}
+.areaHeader h2 {
+    font-size: 1.5rem;
+    font-weight: 800;
+    color: var(--gray-900);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin-bottom: 0px;
+}
+.areaHeader p {
+    font-size: .875rem;
+    color: var(--gray-500);
+    margin-top: 4px;
+}
+.header-icon { width: 1.3em; height: 1.3em; }
+
+/* 5. 上传区 */
+.uploadArea {
+    position: relative;          /* 已有了,保留 */
+    display: flex;               /* 关键 1:flex 布局 */
+    flex-direction: column;      /* 垂直排列 */
+    align-items: center;         /* 水平居中 */
+    justify-content: center;     /* 垂直居中 */
+    gap: 8px;                    /* 关键 2:各元素间距 */
+
+    padding: 16px;
+    border: 2px dashed var(--gray-400);
+    border-radius: var(--radius);
+
+    /* 关键 3:高度由拖动条决定,这里只给「最小」 */
+    min-height: 120px;   /* 手机端也能点得到 */
+    height: 35vh;        /* 初始高度,后面 resizer 会覆盖 */
+    transition: height .2s; /* 拖动时更柔顺 */
+}
+.uploadPrompt {
+    font-size: 1.3rem;
+    color: var(--gray-600);
+    margin: 0px;
+    font-weight: 600;
+}
+.uploadArea p {
+    margin: 0px;
+}
+.uploadArea small { 
+    margin: 0px; 
+    color: var(--gray-500); 
+    font-size: 0.9rem;
+}
+.btnUpload {
+    border: none;
+    background: none;
+}
+.btnUpload > .header-icon {   
+    width: 3rem;
+    height: 3rem;
+}
+.btnUpload:hover { 
+    box-shadow: 0 0 0 3px var(--primary);
+    transition: border-color .15s, box-shadow .15s;
+    border-radius: 10px;
+}
+#imagePreview {
+    position: absolute;
+    inset: 0;             /* top/right/bottom/left 全部 0 */
+    display: none;        /* 默认隐藏,JS 里会切 block */
+    padding: 12px;        /* 留一点呼吸感,想贴边就去掉 */
+}
+#previewImage {
+    border-radius: var(--radius-s);
+    box-shadow: var(--shadow);
+    width: 100%;
+    height: 100%;
+    object-fit: contain;  /* 等比铺满,不变形 */
+    border-radius: 8px;   /* 与上传区圆角呼应 */
+}
+.btnRemove {
+    position: absolute;
+    top: 0px;
+    right: 0px;
+    width: 25px;
+    height: 25px;
+    background: var(--danger);
+    color: #fff;
+    border: none;
+    border-radius: 50%;
+    font-size: 18px;
+    cursor: pointer;
+    box-shadow: var(--shadow);
+    transition: all .15s ease;
+}
+.btnRemove:hover { transform: scale(1.1); }
+
+/* 6. 拖动条 */
+.resizer {
+    background: var(--gray-300);
+    opacity: .5;
+    transition: opacity .15s ease;
+}
+#horizontalResizer {
+    height: 6px;
+    cursor: row-resize;
+    border-radius: 3px;
+}
+#verticalResizer {
+    width: 6px;
+    cursor: col-resize;
+    border-radius: 3px;
+}
+.resizer:hover,
+.resizer.active {
+    opacity: 1;
+    background: var(--primary);
+}
+
+/* 7. 公式预览 */
+.latexPreviewArea {
+    flex: 1;
+    padding: 24px;
+    overflow: auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--gray-50);
+}
+#latexPreview {
+    color: var(--gray-900);
+}
+
+/* 8. 编辑区 */
+.editPanel textarea {
+    flex: 1;
+    padding: 16px;
+    border: 2px solid var(--gray-200);
+    border-radius: var(--radius-xs);
+    font-family: var(--font-mono);
+    font-size: 1.1rem;
+    resize: vertical;
+    outline: none;
+    transition: border-color .15s, box-shadow .15s;
+}
+.editPanel textarea:focus {
+    border-color: var(--primary);
+}
+
+/* 9. 工具栏 */
+/* ========= 四行 group-box ========= */
+.toolbar {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;               /* 行间距 */
+    padding: 5px;
+    background: var(--gray-300);
+    backdrop-filter: blur(12px) saturate(180%);
+    border-top: 2px solid var(--gray-300);
+}
+.group-box {
+    border: 1px solid var(--gray-200);
+    border-radius: 10px;
+    padding: 0px 0px 6px 6px;
+    background: var(--gray-100);
+}
+.group-box legend {
+    padding: 0 6px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--gray-900);
+}
+.sub-tag {
+    font-size: .8rem;
+    color: var(--gray-600);
+    margin-bottom: 4px;
+}
+/* 每行内部按钮容器 */
+.capsules {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+}
+/* ===== 胶囊按钮 ===== */
+.cap {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    min-height: 36px;               /* 统一高度 */
+    padding: 5px 10px;
+    border: 1px solid var(--gray-200);
+    border-radius: 8px;             /* 8 px 圆角 */
+    background: #fff;
+    font-size: .8rem;
+    font-weight: 600;
+    color: var(--gray-700);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all .15s ease;
+    align-items: center;
+    justify-content: center;
+}
+.cap:hover {
+    border-color: var(--primary);
+    color: var(--primary);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0,0,0,.08);
+}
+/* 最小宽度:图标组 < 环境组 < 操作组 */
+.symbols .cap { min-width: 64px; }
+.env  .cap,
+.delim .cap { min-width: 80px; }
+.action .cap { min-width: 90px; flex: 1 1 auto; max-width: 120px; }
+.font-ctrl .cap {
+    justify-content: flex-start;
+    font-size: 1.2rem;
+}
+/* 合并行容器(不带legend,带legend的是merge-row) */
+.merge-inner {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 15px;          /* 子组间距 */
+}
+/* merge-inner里的子组 */
+.group-tile {
+    display: flex;
+    flex-direction: column;
+    gap: 0px;
+}
+/* merge-inner里的子组按钮容器 */
+.group-tile .capsules {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+}
+.group-box{
+    background-color: var(--gray-100);
+}
+#fzInput {
+    text-align: center;
+}
+/* input类型为number时取消右边调节箭头 */
+input[type=number]::-webkit-inner-spin-button, 
+input[type=number]::-webkit-outer-spin-button { 
+    -webkit-appearance: none; 
+    margin: 0; 
+}
+
+/* 10. toast */
+.toast {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    color: #fff;
+    padding: 12px 20px;
+    border-radius: var(--radius-xs);
+    font-size: .875rem;
+    box-shadow: var(--shadow-lg);
+    z-index: 1000;
+    opacity: 0;
+    transform: translateY(10px);
+    transition: all .3s ease;
+    pointer-events: none;
+}
+.toast.show {
+    opacity: 1;
+    transform: translateY(0);
+}
+.toast-info {
+    background: var(--success);
+}
+.toast-warning {
+    background: var(--warning);
+}
+.toast-error {
+    background: var(--danger);
+}
+
+/* 11. 页脚 */
+.footer {
+    text-align: center;
+    padding: 16px;
+    font-size: .75rem;
+    color: var(--gray-500);
+}
+.footer a {
+    color: var(--primary);
+    text-decoration: none;
+}
+.footer a:hover { text-decoration: underline; }
