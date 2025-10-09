@@ -3,7 +3,7 @@ name = "MixTex-deployment"
 version = "0.1.0"
 description = "Deployed version of the open source project MixTex"
 readme = "README.md"
-authors = [{name = "wyl"}]
+authors = [{name = "WangYLon"}]
 requires-python = ">=3.12"
 dependencies = [
     "altgraph==0.17.4",

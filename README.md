@@ -1,8 +1,9 @@
 # MixTex 部署版
 
 ## 简介
+**MixTex-deployment=上传/拖拽/粘贴公式图片+识别得到 LaTeX 源码+编辑实时预渲染+常用功能按钮+一键复制到剪贴板**
 
-本项目使用[MixTeX-Latex-OCR](https://github.com/RQLuo/MixTeX-Latex-OCR)作为后端识别模型,并使用[MathJax](https://www.mathjax.org/)作为前端渲染引擎,实现了将 LaTeX 公式识别,渲染,显示的功能.
+本项目使用[MixTeX-Latex-OCR](https://github.com/RQLuo/MixTeX-Latex-OCR)作为后端识别模型,并使用[MathJax](https://www.mathjax.org/)作为前端渲染引擎.
 
 > 未对原作者的模型进行改进,仅仅在原模型的基础上套了层网页的壳,提供识别,编辑,渲染,复制一站式服务.
 > > **由于前端渲染LaTex使用的是MathJax,因此只支持数学公式**
@@ -119,7 +120,7 @@ Description=Deployed version of the open source project MixTex
 After=network.target
 
 [Service]
-User=wyl
+User=<用户名>
 WorkingDirectory=<项目根目录>
 ExecStart=<uvicorn可执行文件地址> app:app --host 0.0.0.0(可改) --port 8000(可改) --workers 2(可改)
 Restart=always
