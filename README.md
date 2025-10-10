@@ -140,13 +140,24 @@ WantedBy=multi-user.target
 
 
 
-#### 6. 打开浏览器访问服务器ip即可
+#### 6. 打开浏览器访问即可
 
 `<服务器IP地址>:8000`
 
 ### Docker
 
-未完待续...
+#### 1. 下载`mixtex_deployment`镜像
+
+https://github.com/WangYLon/MixTex-deployment/releases/download/v0.1.1/mixtex_deployment_image.tar
+
+#### 2. `docker load -i mixtex_deployment_image.tar`
+
+#### 3. `docker run -d --name <容器名称> -p <端口>:8000 -v "<onnx在宿主机的地路径:/app/onnx/" mixtex_deployment`
+eg:`sudo docker run -d --name mixtex1 -p 8000:8000 -v "/home/xxx/source_code/mixtex-deployment/onnx/:/app/onnx/" mixtex_deployment`
+
+#### 4. 打开浏览器访问即可
+
+`<服务器IP地址>:<端口>`
 
 ## 使用
 **需要注意的是: 编辑区的内容需被`$...$` 或者 `$$...$$`包裹,才会被MathJax渲染**
